@@ -11,9 +11,11 @@ import {
   WizardBuilder,
   normalizeHexDraft,
   randomWizardAvatar,
+  PIXEL_GRID,
   sanitizeWizardAvatar,
   seededWizardAvatar,
   shadeColor,
+  withWizardVariant,
   type OptionalPartKey,
   type WizardAvatar as WizardAvatarData,
 } from '../src/index.js';
@@ -150,15 +152,39 @@ describe('WizardAvatar rendering', () => {
   });
 });
 
+describe('8-bit style', () => {
+  it('draws 8-bit wizards on the pixel grid with crisp edges', () => {
+    const avatar = withWizardVariant(seededWizardAvatar('merlin', '#8C15F9'), '8bit');
+    const markup = renderToStaticMarkup(createElement(WizardAvatar, { avatar }));
+    expect(markup).toContain(`viewBox="0 0 ${PIXEL_GRID} ${PIXEL_GRID}"`);
+    expect(markup).toContain('shape-rendering="crispEdges"');
+    expect(markup).toContain('<path');
+  });
+
+  it('lets the variant prop override the saved style', () => {
+    const markup = renderToStaticMarkup(
+      createElement(WizardAvatar, { avatar: DEFAULT_WIZARD_AVATAR, variant: '8bit' }),
+    );
+    expect(markup).toContain(`viewBox="0 0 ${PIXEL_GRID} ${PIXEL_GRID}"`);
+  });
+
+  it('keeps 8bit through sanitize and drops the field for vector', () => {
+    const pixel = withWizardVariant(DEFAULT_WIZARD_AVATAR, '8bit');
+    expect(sanitizeWizardAvatar(JSON.parse(JSON.stringify(pixel)))).toStrictEqual(pixel);
+    expect(withWizardVariant(pixel, 'vector')).toStrictEqual(DEFAULT_WIZARD_AVATAR);
+  });
+});
+
 
 describe('WizardBuilder', () => {
   it('renders a radio per variant and swatches per part', () => {
     const markup = renderToStaticMarkup(
       createElement(WizardBuilder, { value: DEFAULT_WIZARD_AVATAR, onChange: () => {} }),
     );
-    const variants = BODY_IDS.length + OPTIONAL.reduce((n, key) => n + PART_IDS[key].length + 1, 0);
+    // +2 for the Vector / 8-bit style row.
+    const variants = BODY_IDS.length + OPTIONAL.reduce((n, key) => n + PART_IDS[key].length + 1, 0) + 2;
     expect(markup.match(/role="radio"/g)).toHaveLength(variants);
-    expect(markup.match(/aria-checked="true"/g)).toHaveLength(6);
+    expect(markup.match(/aria-checked="true"/g)).toHaveLength(7);
     expect(markup).toContain('class="wa-builder"');
   });
 

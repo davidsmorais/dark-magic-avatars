@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { EDIT_ORDER, PART_IDS, PART_LABELS, WizardAvatar, seededWizardAvatar } from '../dist/index.js';
+import { EDIT_ORDER, PART_IDS, PART_LABELS, WizardAvatar, seededWizardAvatar, withWizardVariant } from '../dist/index.js';
 
 const OUT = new URL('../assets/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
@@ -43,11 +43,45 @@ const CAST = [
     const r = ((i * 7) % 3) * 0.5 + 0.6;
     return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" opacity="${(0.15 + ((i * 13) % 10) / 25).toFixed(2)}"/>`;
   }).join('');
+  // Every other wizard is drawn in 8-bit, so the banner shows both styles.
   const lineup = CAST.map(({ avatar }, i) => {
     const x = 70 + i * 145;
     const y = 238 + (i % 2 === 0 ? 0 : -18);
-    return `<ellipse cx="${x + size / 2}" cy="${y + size - 6}" rx="40" ry="7" fill="#000" opacity="0.35"/>${nested(avatar, x, y, size)}`;
+    const styled = withWizardVariant(avatar, i % 2 === 0 ? 'vector' : '8bit');
+    return `<ellipse cx="${x + size / 2}" cy="${y + size - 6}" rx="40" ry="7" fill="#000" opacity="0.35"/>${nested(styled, x, y, size)}`;
   }).join('');
+  // Pixel "8-BIT" badge beside the title, on a 5px grid.
+  const GLYPHS = {
+    8: ['111', '101', '111', '101', '111'],
+    '-': ['000', '000', '111', '000', '000'],
+    B: ['110', '101', '110', '101', '110'],
+    I: ['111', '010', '010', '010', '111'],
+    T: ['111', '010', '010', '010', '010'],
+  };
+  const badge = (() => {
+    const word = '8-BIT';
+    const px = 5;
+    const advance = 4 * px;
+    const w = word.length * advance - px + 28;
+    const h = 5 * px + 24;
+    const x0 = 712;
+    const y0 = 64;
+    const dots = [...word]
+      .flatMap((ch, i) =>
+        GLYPHS[ch].flatMap((row, r) =>
+          [...row].map((bit, c) =>
+            bit === '1' ? `<rect x="${x0 + 14 + i * advance + c * px}" y="${y0 + 12 + r * px}" width="${px}" height="${px}"/>` : '',
+          ),
+        ),
+      )
+      .join('');
+    return (
+      `<g shape-rendering="crispEdges"><rect x="${x0 + 4}" y="${y0 + 4}" width="${w}" height="${h}" fill="#0B0614"/>` +
+      `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#8C15F9"/>` +
+      `<rect x="${x0 + 3}" y="${y0 + 3}" width="${w - 6}" height="${h - 6}" fill="none" stroke="#C4B5FD" stroke-width="2"/>` +
+      `<g fill="#F5F3FF">${dots}</g></g>`
+    );
+  })();
   write(
     'banner.svg',
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
@@ -64,8 +98,9 @@ const CAST = [
 ${stars}
 <path d="M1150 52a34 34 0 1 0 34 46a27 27 0 1 1 -34 -46z" fill="#FDE68A" opacity="0.9"/>
 <text x="70" y="112" ${FONT} font-size="64" font-weight="800" fill="#F5F3FF" letter-spacing="-1.5">dark-magic-avatars</text>
-<text x="72" y="160" ${FONT} font-size="26" fill="#C4B5FD">Composable SVG wizard avatars for React.</text>
-<text x="72" y="200" ${MONO} font-size="20" fill="#A78BFA">npm i @dsmorais/dark-magic-avatars</text>
+<text x="72" y="160" ${FONT} font-size="26" fill="#C4B5FD">Composable SVG wizard avatars for React. Now in 8-bit.</text>
+<text x="72" y="200" ${MONO} font-size="20" fill="#A78BFA">npm i dark-magic-avatars</text>
+${badge}
 ${lineup}
 </svg>
 `,
