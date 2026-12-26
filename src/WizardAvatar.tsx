@@ -2,6 +2,8 @@ import { memo } from 'react';
 import { BODY_ANCHORS, PARTS } from './parts.js';
 import { partColors } from './palette.js';
 import { describeWizardAvatar } from './avatar.js';
+import { wizardClassPalette } from './classTheme.js';
+import { renderClassCape, renderClassTorso, renderClassFace, renderClassFaceAfterMouth, renderClassHat } from './classParts.js';
 import { PIXEL_GRID } from './pixel.js';
 import { drawPixelWizard } from './pixelParts.js';
 import { DRAW_ORDER, type WizardAvatarVariant, type WizardAvatar as WizardAvatarData } from './types.js';
@@ -37,15 +39,36 @@ function WizardAvatarImpl({ avatar, size = 64, title, className, variant }: Wiza
 
 const VectorLayers = ({ avatar }: { avatar: WizardAvatarData }) => {
   const anchor = BODY_ANCHORS[avatar.body.id] ?? BODY_ANCHORS.round;
+  const wizardClass = avatar.class ?? 'wizard';
+  const theme = wizardClassPalette(avatar, wizardClass);
+  const classCape = renderClassCape(wizardClass, partColors(theme.cape), theme.accent, theme.detail, anchor);
+  const classHat = renderClassHat(wizardClass, partColors(theme.hat), theme.accent, theme.detail, anchor);
+  const face = renderClassFace(wizardClass, theme.accent, theme.detail, anchor);
+  const tusks = renderClassFaceAfterMouth(wizardClass, anchor);
+
+  const renderPart = (key: (typeof DRAW_ORDER)[number]) => {
+    const part = avatar[key];
+    // Class outfits stay visible even when the ordinary accessory is switched off.
+    if (key === 'cape' && classCape) return <g key={key}>{classCape}</g>;
+    if (key === 'hat' && classHat) return <g key={key}>{classHat}</g>;
+    if (!part || part.id === 'none') return null;
+    const color = key === 'body' ? theme.skin : part.color;
+    const render = PARTS[key][part.id];
+    if (!render) return null;
+    return <g key={key}>{render(partColors(color), anchor)}</g>;
+  };
+
   return (
     <>
-      {DRAW_ORDER.map((key) => {
-        const part = avatar[key];
-        if (!part || part.id === 'none') return null;
-        const render = PARTS[key][part.id];
-        if (!render) return null;
-        return <g key={key}>{render(partColors(part.color), anchor)}</g>;
-      })}
+      {renderPart('cape')}
+      {renderPart('staff')}
+      {renderPart('body')}
+      {renderClassTorso(wizardClass, theme.accent, theme.detail, anchor)}
+      {renderPart('eyes')}
+      {face}
+      {renderPart('mouth')}
+      {tusks}
+      {renderPart('hat')}
     </>
   );
 };

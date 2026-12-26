@@ -1,4 +1,6 @@
 import { BODY_ANCHORS } from './parts.js';
+import { wizardClassPalette } from './classTheme.js';
+import { drawClassPixelCape, drawClassPixelFace, drawClassPixelHat } from './classPixelParts.js';
 import { partColors, sanitizeHexColor, WIZARD_FALLBACK_COLOR } from './palette.js';
 import {
   ellipseMask,
@@ -20,6 +22,7 @@ import {
   type PartKey,
   type StaffId,
   type WizardAvatar,
+  type WizardClass,
 } from './types.js';
 
 /** Draws one 8-bit part onto the shared canvas. */
@@ -330,10 +333,41 @@ export const PIXEL_PARTS: { [K in PartKey]: Record<string, PixelPartRenderer> } 
 export function drawPixelWizard(avatar: WizardAvatar): PixelCanvas {
   const canvas = new PixelCanvas();
   const anchor = BODY_ANCHORS[avatar.body.id] ?? BODY_ANCHORS.round;
+  const wizardClass: WizardClass = avatar.class ?? 'wizard';
+  const theme = wizardClassPalette(avatar, wizardClass);
+
   for (const key of DRAW_ORDER) {
     const part = avatar[key];
+    // Class clothing is structural and stays visible when ordinary accessories are hidden.
+    if (key === 'cape' && wizardClass !== 'wizard') {
+      drawClassPixelCape(canvas, wizardClass, pixelInk(theme.cape), anchor, theme.accent, theme.detail);
+      continue;
+    }
+    if (key === 'hat' && wizardClass !== 'wizard') {
+      drawClassPixelHat(canvas, wizardClass, pixelInk(theme.hat), anchor, theme.accent, theme.detail);
+      continue;
+    }
     if (!part || part.id === 'none') continue;
-    PIXEL_PARTS[key][part.id]?.(canvas, pixelInk(part.color), anchor);
+    const color = key === 'body' ? theme.skin : part.color;
+    PIXEL_PARTS[key][part.id]?.(canvas, pixelInk(color), anchor);
+    if (key === 'eyes') drawClassPixelFace(canvas, wizardClass, anchor, theme.accent, theme.detail);
+    if (key === 'mouth') drawClassPixelFace(canvas, wizardClass, anchor, theme.accent, theme.detail, true);
+  }
+
+  if (wizardClass !== 'wizard') {
+    const trim = pixelInk(theme.accent);
+    const y = Math.min(60, anchor.mouthY + 9);
+    if (wizardClass === 'shaman') {
+      canvas.line(anchor.cx - 8, y - 5, anchor.cx, y + 1, trim.main);
+      canvas.line(anchor.cx + 8, y - 5, anchor.cx, y + 1, trim.main);
+      canvas.sprite(['.D.', 'DMD', '.D.'], anchor.cx, y + 1, trim);
+    } else if (wizardClass === 'warlock') {
+      canvas.sprite(['.M.', 'MDM', '.M.'], anchor.cx, y, trim);
+    } else if (wizardClass === 'oni') {
+      canvas.line(anchor.cx - 9, y - 4, anchor.cx - 1, y + 2, trim.main);
+      canvas.line(anchor.cx + 9, y - 4, anchor.cx + 1, y + 2, trim.main);
+      canvas.line(anchor.cx - 8, y + 1, anchor.cx + 8, y + 1, trim.main);
+    }
   }
   return canvas;
 }

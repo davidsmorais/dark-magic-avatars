@@ -37,6 +37,31 @@ Same seed, different accent. Brand your wizards and keep their faces:
   <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/accents.svg" alt="The merlin wizard repeated in eight accent colors">
 </p>
 
+## Wizard classes
+
+Choose a class to transform the wizard's skin, headwear and clothing without changing saved part selections. The class is part of the avatar JSON; existing avatars without a `class` property continue to render as the original Wizard.
+
+| Class | Theme |
+| --- | --- |
+| `wizard` | Classic spellcaster and the original appearance. |
+| `shaman` | Voodoo-inspired feathers, ritual charms, earthy skin and a beaded mantle. |
+| `warlock` | Shadow hood, horns, violet runes and a dark cloak. |
+| `oni` | Crimson skin, a horned kabuto and layered kimono armour. |
+
+```tsx
+import { WizardAvatar, seededWizardAvatar, withWizardClass } from 'dark-magic-avatars';
+
+const wizard = seededWizardAvatar('merlin');
+const oni = withWizardClass(wizard, 'oni');
+<WizardAvatar avatar={oni} size={96} />
+```
+
+`WizardBuilder` includes a keyboard-accessible **Class** picker with live previews. Classes work in vector and 8-bit styles, and the selected class is preserved when randomizing or resetting the rest of the avatar.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/avatar/class-picker/preview/classes-pr.jpg" alt="Wizard, Shaman, Warlock and Oni class renders in vector and 8-bit styles" width="100%">
+</p>
+
 ## 8-bit mode
 
 Every part has a pixel-art twin. The same avatar is drawn on a 32×32 grid with one-pixel outlines and a highlight, so a wizard keeps its face when it switches styles.
@@ -92,7 +117,7 @@ Each part has six variants. Everything but the body also has `none`.
 
 ## Dress one by hand
 
-An avatar is plain JSON, so you can store it in a database, in `localStorage` or in a URL. Colors are `#RRGGBB`. The outline shade of each part is derived from its main color.
+An avatar is plain JSON, so you can store it in a database, in `localStorage` or in a URL. Colors are `#RRGGBB`. Three-tone shading derives highlights and shadows from each main colour; the original colour remains stored in the avatar data.
 
 ```tsx
 import { WizardAvatar } from 'dark-magic-avatars';
@@ -181,6 +206,9 @@ const pixelSvg = renderToStaticMarkup(<WizardAvatar avatar={wizard} size={128} v
 | `seededWizardAvatar(seed, accent?)` | Deterministic wizard for a string. |
 | `randomWizardAvatar(rng?)` | Random wizard. Pass your own `() => number` for reproducible results. |
 | `sanitizeWizardAvatar(value)` | Untrusted input → `WizardAvatar \| undefined`. |
+| `withWizardClass(avatar, class)` | Copy an avatar into another class; `'wizard'` removes the optional field for backwards-compatible JSON. |
+| `WIZARD_CLASSES` `WizardClass` `WIZARD_CLASS_INFO` | Built-in class ids and display descriptions. |
+| `wizardClassPalette(avatar, class)` | Derived skin and costume palette for a class. |
 | `withWizardVariant(avatar, variant)` | Copy of the avatar in another art style. `'vector'` removes the field. |
 | `describeWizardAvatar(avatar)` | Short description, used as the default `aria-label`. |
 | `DEFAULT_WIZARD_AVATAR` | The default wizard. |
