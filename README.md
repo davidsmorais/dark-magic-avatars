@@ -59,7 +59,7 @@ const oni = withWizardClass(wizard, 'oni');
 `WizardBuilder` includes a keyboard-accessible **Class** picker with live previews. Classes work in vector and 8-bit styles, and the selected class is preserved when randomizing or resetting the rest of the avatar.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/avatar/class-picker/preview/classes-pr.jpg" alt="Wizard, Shaman, Warlock and Oni class renders in vector and 8-bit styles" width="100%">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/classes-pr.jpg" alt="Wizard, Shaman, Warlock and Oni class renders in vector and 8-bit styles" width="100%">
 </p>
 
 ## 8-bit mode
