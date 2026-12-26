@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/logo.png" alt="Dark Magic Avatars logo: a bearded wizard in a purple crescent-moon hat conjuring purple flame inside a green rune circle" width="300">
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/banner.svg" alt="dark-magic-avatars: a row of eight avatars rotating through the wizard, shaman, warlock and oni classes under a night sky, vector and 8-bit side by side" width="100%">
 </p>
 
