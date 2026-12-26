@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { EDIT_ORDER, PART_IDS, PART_LABELS, WizardAvatar, seededWizardAvatar, withWizardVariant } from '../dist/index.js';
+import { EDIT_ORDER, PART_IDS, PART_LABELS, WIZARD_CLASSES, WizardAvatar, seededWizardAvatar, withWizardClass, withWizardVariant } from '../dist/index.js';
 
 const OUT = new URL('../assets/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
@@ -32,6 +32,12 @@ const CAST = [
   ['zatanna', '#4796E3'],
 ].map(([seed, accent]) => ({ seed, accent, avatar: seededWizardAvatar(seed, accent) }));
 
+/** The same cast redressed as wizards of each class, rotating wizard -> shaman -> warlock -> oni. */
+const CLASS_CAST = CAST.map(({ seed, avatar }, i) => {
+  const klass = WIZARD_CLASSES[i % WIZARD_CLASSES.length];
+  return { seed, klass, avatar: withWizardClass(avatar, klass) };
+});
+
 // Banner -------------------------------------------------------------------
 {
   const W = 1280;
@@ -43,8 +49,9 @@ const CAST = [
     const r = ((i * 7) % 3) * 0.5 + 0.6;
     return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" opacity="${(0.15 + ((i * 13) % 10) / 25).toFixed(2)}"/>`;
   }).join('');
-  // Every other wizard is drawn in 8-bit, so the banner shows both styles.
-  const lineup = CAST.map(({ avatar }, i) => {
+  // Every other wizard is drawn in 8-bit and the cast rotates through the four
+  // classes, so the banner (the repo preview image) shows both styles and every class.
+  const lineup = CLASS_CAST.map(({ avatar }, i) => {
     const x = 70 + i * 145;
     const y = 238 + (i % 2 === 0 ? 0 : -18);
     const styled = withWizardVariant(avatar, i % 2 === 0 ? 'vector' : '8bit');
@@ -98,7 +105,7 @@ const CAST = [
 ${stars}
 <path d="M1150 52a34 34 0 1 0 34 46a27 27 0 1 1 -34 -46z" fill="#FDE68A" opacity="0.9"/>
 <text x="70" y="112" ${FONT} font-size="64" font-weight="800" fill="#F5F3FF" letter-spacing="-1.5">dark-magic-avatars</text>
-<text x="72" y="160" ${FONT} font-size="26" fill="#C4B5FD">Composable SVG wizard avatars for React. Now in 8-bit.</text>
+<text x="72" y="160" ${FONT} font-size="26" fill="#C4B5FD">Composable SVG wizard avatars for React. Four classes, now in 8-bit.</text>
 <text x="72" y="200" ${MONO} font-size="20" fill="#A78BFA">npm i dark-magic-avatars</text>
 ${badge}
 ${lineup}
@@ -108,17 +115,27 @@ ${lineup}
 }
 
 // Seeded lineup --------------------------------------------------------------
+// Top row: the demo seeds as classic wizards. Bottom row: the same seeds
+// redressed as wizards of each class, so the demo covers every class too.
 {
   const size = 96;
   const gap = 24;
+  const labelH = 32;
   const W = CAST.length * (size + gap) - gap;
-  const cells = CAST.map(({ seed, avatar }, i) => {
-    const x = i * (size + gap);
-    return `${nested(avatar, x, 0, size)}<text x="${x + size / 2}" y="${size + 22}" text-anchor="middle" ${MONO} font-size="13" fill="#8B8B9E">'${seed}'</text>`;
-  }).join('');
+  const H = 2 * (size + labelH);
+  const row = (cast, y, label, fontSize = 13) =>
+    cast
+      .map((entry, i) => {
+        const x = i * (size + gap);
+        return `${nested(entry.avatar, x, y, size)}<text x="${x + size / 2}" y="${y + size + 22}" text-anchor="middle" ${MONO} font-size="${fontSize}" fill="#8B8B9E">${label(entry)}</text>`;
+      })
+      .join('');
+  const cells =
+    row(CAST, 0, ({ seed }) => `'${seed}'`) +
+    row(CLASS_CAST, size + labelH, ({ seed, klass }) => `'${seed}'·${klass}`, 10);
   write(
     'seeds.svg',
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${size + 32}" width="${W}" height="${size + 32}">${cells}</svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Eight seeded wizards, and the same seeds as wizard, shaman, warlock and oni classes">${cells}</svg>\n`,
   );
 }
 

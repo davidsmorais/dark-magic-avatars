@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/banner.svg" alt="dark-magic-avatars: a row of eight wizard avatars under a night sky, vector and 8-bit side by side" width="100%">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/banner.svg" alt="dark-magic-avatars: a row of eight avatars rotating through the wizard, shaman, warlock and oni classes under a night sky, vector and 8-bit side by side" width="100%">
 </p>
 
 <p align="center">
@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/npm/l/dark-magic-avatars?color=8C15F9" alt="MIT license">
 </p>
 
-Give every user, bot or AI agent their own little wizard. Six bodies, six hats, six pairs of eyes, six mouths, six staffs and six capes. Every part except the body can be switched off, and each one takes its own color. That's over 100,000 shape combinations before colors come in. The output is a crisp 64×64 SVG, or the same wizard as 32×32 pixel art with `variant="8bit"`. React is the only dependency, and it renders on the server.
+Give every user, bot or AI agent their own little wizard. Six bodies, six hats, six pairs of eyes, six mouths, six staffs and six capes. Every part except the body can be switched off, and each one takes its own color. That's over 100,000 shape combinations before colors come in. The output is a crisp 64×64 SVG, or the same wizard as 32×32 pixel art with `variant="8bit"`. Four classes (wizard, shaman, warlock, oni) redress the same saved parts with their own skin and costume palette. React is the only dependency, and it renders on the server.
 
 Extracted from [gitmoire](https://github.com/dark-magic-studios/gitmoire), where each AI coding agent gets a wizard.
 
@@ -28,8 +28,10 @@ import { WizardAvatar, seededWizardAvatar } from 'dark-magic-avatars';
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/seeds.svg" alt="Eight seeded wizards labelled merlin, morgana, gandalf, rincewind, radagast, saruman, prospero and zatanna">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/assets/seeds.svg" alt="Eight seeded wizards labelled merlin, morgana, gandalf, rincewind, radagast, saruman, prospero and zatanna, and the same seeds below redressed as wizard, shaman, warlock and oni classes">
 </p>
+
+The top row is the demo seeds as classic wizards. The bottom row is the same eight seeds redressed as wizards of each class, rotating wizard → shaman → warlock → oni, so a seed demo covers every class too. `withWizardClass(seededWizardAvatar(seed), klass)` gets you a classed seed in one call.
 
 Same seed, different accent. Brand your wizards and keep their faces:
 
@@ -39,14 +41,21 @@ Same seed, different accent. Brand your wizards and keep their faces:
 
 ## Wizard classes
 
-Choose a class to transform the wizard's skin, headwear and clothing without changing saved part selections. The class is part of the avatar JSON; existing avatars without a `class` property continue to render as the original Wizard.
+Choose a class to transform the wizard's skin, headwear and clothing without changing saved part selections. The class is part of the avatar JSON (`avatar.class`); existing avatars without a `class` property continue to render as the original Wizard, and `withWizardClass(avatar, 'wizard')` removes the field again for backwards-compatible JSON.
 
-| Class | Theme |
-| --- | --- |
-| `wizard` | Classic spellcaster and the original appearance. |
-| `shaman` | Voodoo-inspired feathers, ritual charms, earthy skin and a beaded mantle. |
-| `warlock` | Shadow hood, horns, violet runes and a dark cloak. |
-| `oni` | Crimson skin, a horned kabuto and layered kimono armour. |
+Switching class never touches your part picks: body shape, eyes, mouth and staff stay exactly as saved. What changes is the outfit layer on top:
+
+- **Skin, hat and cape colors are remapped** through a per-class palette that blends your saved colors toward the class look, so a purple wizard and a purple oni start from the same swatch but land in different places. `wizardClassPalette(avatar, klass)` returns the derived `skin`, `hat`, `cape`, `accent`, `detail`, `shadow` and `glow` colors.
+- **The class outfit replaces the ordinary hat and cape**, and stays visible even when the hat or cape part is switched off. The saved hat/cape colors still feed the palette blend.
+- **Class details are added** on the torso and face: beads and charms, runes and a pendant, tusks, face paint marks.
+- The `wizard` class adds no outfit layer at all. It is the original look, with your colors untouched.
+
+| Class | Theme | What changes |
+| --- | --- | --- |
+| `wizard` | Classic spellcaster | The original appearance. No remap, no outfit layer. |
+| `shaman` | Voodoo keeper | Earthy green skin, feathered headdress, beaded mantle and ritual charms. |
+| `warlock` | Dark magic | Dusky violet skin, horned shadow hood, rune pendant and a dark cloak. |
+| `oni` | Japanese demon mage | Crimson skin, horned kabuto, layered kimono armour and tusks. |
 
 ```tsx
 import { WizardAvatar, seededWizardAvatar, withWizardClass } from 'dark-magic-avatars';
@@ -54,13 +63,63 @@ import { WizardAvatar, seededWizardAvatar, withWizardClass } from 'dark-magic-av
 const wizard = seededWizardAvatar('merlin');
 const oni = withWizardClass(wizard, 'oni');
 <WizardAvatar avatar={oni} size={96} />
+
+// Every class from any seed, in either style:
+const cast = (['wizard', 'shaman', 'warlock', 'oni'] as const).map((klass) =>
+  withWizardClass(seededWizardAvatar('merlin'), klass),
+);
 ```
 
-`WizardBuilder` includes a keyboard-accessible **Class** picker with live previews. Classes work in vector and 8-bit styles, and the selected class is preserved when randomizing or resetting the rest of the avatar.
+Or set the class inline in the avatar JSON:
+
+```tsx
+const shaman: WizardAvatar = {
+  v: 1,
+  class: 'shaman', // optional; leave out for the Wizard class
+  body: { id: 'ghost', color: '#E2E8F0' },
+  hat: { id: 'crown', color: '#F59E0B' },
+  eyes: { id: 'wink', color: '#1E293B' },
+  mouth: { id: 'mustache', color: '#64748B' },
+  staff: { id: 'moon', color: '#06B6D4' },
+  cape: { id: 'starry', color: '#4796E3' },
+};
+```
+
+`WizardBuilder` includes a keyboard-accessible **Class** picker with live previews of all four classes. Classes work in vector and 8-bit styles, combine freely with `variant="8bit"`, and the selected class is preserved when randomizing or resetting the rest of the avatar. `sanitizeWizardAvatar` keeps a valid `class` and drops unknown ones (back to Wizard), and `describeWizardAvatar` prefixes the class, for example "oni round wizard with floppy hat".
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/classes-pr.jpg" alt="Wizard, Shaman, Warlock and Oni class renders in vector and 8-bit styles" width="100%">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/classes.svg" alt="Wizard, Shaman, Warlock and Oni class renders in vector and 8-bit styles" width="100%">
 </p>
+
+### The classes up close
+
+One preview per class, vector beside 8-bit:
+
+**Wizard** (`'wizard'`, the default): the classic spellcaster. Your parts and colors render as saved, in both styles.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/class-wizard.svg" alt="'merlin' seed as Wizard class in vector and 8-bit styles" width="560">
+</p>
+
+**Shaman** (`'shaman'`): earthy skin blended toward green-brown, a feathered headdress in place of the hat, a beaded mantle, face paint and charms. The voodoo keeper.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/class-shaman.svg" alt="'morgana' seed as Shaman class in vector and 8-bit styles" width="560">
+</p>
+
+**Warlock** (`'warlock'`): dusky violet skin, a horned shadow hood with pale horns, a rune pendant and forehead mark, and a dark rune-bound cloak. Dark magic.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/class-warlock.svg" alt="'gandalf' seed as Warlock class in vector and 8-bit styles" width="560">
+</p>
+
+**Oni** (`'oni'`): crimson skin, an ornate horned kabuto with a gold crest, layered kimono armour, a sash and tusks. The Japanese demon mage.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/davidsmorais/dark-magic-avatars/main/preview/class-oni.svg" alt="'rincewind' seed as Oni class in vector and 8-bit styles" width="560">
+</p>
+
+The 1280×640 repo social preview artwork (one wizard of each class) lives in [`preview/social-preview.svg`](preview/social-preview.svg), with a rasterized [`preview/social-preview.png`](preview/social-preview.png) alongside it for GitHub's social preview upload, which takes PNG/JPG rather than SVG. Regenerate all of these with `npm run previews`.
 
 ## 8-bit mode
 
@@ -177,7 +236,7 @@ The stylesheet is optional. Without it you get bare markup with `wa-*` class nam
 
 ## Store safely
 
-Saved avatars come back from places you don't control. `sanitizeWizardAvatar` turns untrusted input into a valid wizard. Unknown part ids and bad colors fall back to defaults, `variant` is kept only when it is `'8bit'`, and anything without `v: 1` returns `undefined`, so you can fall back to something else.
+Saved avatars come back from places you don't control. `sanitizeWizardAvatar` turns untrusted input into a valid wizard. Unknown part ids and bad colors fall back to defaults, `class` is kept only when it is one of `'wizard' | 'shaman' | 'warlock' | 'oni'` (otherwise the avatar renders as a Wizard), `variant` is kept only when it is `'8bit'`, and anything without `v: 1` returns `undefined`, so you can fall back to something else.
 
 ```ts
 import { sanitizeWizardAvatar, seededWizardAvatar } from 'dark-magic-avatars';
@@ -188,7 +247,7 @@ const wizard =
 
 ## Render on the server
 
-Rendering touches no browser APIs, so it works in RSC, SSR, edge functions and build scripts. This README's images come from [`scripts/render-assets.mjs`](scripts/render-assets.mjs):
+Rendering touches no browser APIs, so it works in RSC, SSR, edge functions and build scripts. This README's images come from [`scripts/render-assets.mjs`](scripts/render-assets.mjs) (banner, seeds, parts, accents) and [`scripts/render-previews.mjs`](scripts/render-previews.mjs) (class gallery, per-class previews, social preview artwork):
 
 ```tsx
 import { renderToStaticMarkup } from 'react-dom/server';
