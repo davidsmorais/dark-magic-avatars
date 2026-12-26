@@ -1,4 +1,5 @@
-import type { WizardAvatar, WizardClass } from './types.js';
+import { blendColor as blend } from './palette.js';
+import type { CapeId, HatId, PartKey, WizardAvatar, WizardClass } from './types.js';
 
 export interface WizardClassPalette {
   skin: string;
@@ -19,31 +20,46 @@ export const WIZARD_CLASS_INFO: Record<WizardClass, { label: string; subtitle: s
   shaman: {
     label: 'Shaman',
     subtitle: 'Voodoo keeper',
-    description: 'Earthy skin, feathered ritual regalia, charms and carved-bone details.',
+    description: 'Earthy skin, feathers, antlers and totem masks over beaded and leafy cloaks.',
   },
   warlock: {
     label: 'Warlock',
     subtitle: 'Dark magic',
-    description: 'Dusky violet skin, a horned shadow hood and a rune-bound cloak.',
+    description: 'Dusky violet skin, horned hoods and soulfire crowns over rune-bound cloaks.',
   },
   oni: {
     label: 'Oni',
     subtitle: 'Japanese demon mage',
-    description: 'Crimson skin, an ornate horned kabuto and layered kimono armour.',
+    description: 'Crimson skin, horned helmets and wild manes over haori, armour and drums.',
   },
 };
 
-const cleanHex = (value: string): string => /^#[0-9a-f]{6}$/i.test(value) ? value : '#8C15F9';
+/**
+ * Every class has its own hats and capes. They share the saved ids, so an avatar keeps its
+ * picks when it changes class: `pointy` is a feather crown on a shaman and a kabuto on an oni.
+ */
+export const CLASS_PART_LABELS: Record<
+  Exclude<WizardClass, 'wizard'>,
+  { hat: Record<HatId, string>; cape: Record<CapeId, string> }
+> = {
+  shaman: {
+    hat: { pointy: 'feather crown', floppy: 'beast pelt', tall: 'totem mask', wide: 'straw hat', hood: 'skull headdress', crown: 'antler wreath' },
+    cape: { classic: 'beaded mantle', tattered: 'leaf cloak', long: 'feather cloak', short: 'fringed poncho', collar: 'fur mantle', starry: 'spirit cloak' },
+  },
+  warlock: {
+    hat: { pointy: 'horned hood', floppy: 'ram horns', tall: 'obsidian spire', wide: 'evil eye hat', hood: 'cultist cowl', crown: 'soulfire crown' },
+    cape: { classic: 'rune cloak', tattered: 'shredded shroud', long: 'tentacle cloak', short: 'bat wings', collar: 'vampire collar', starry: 'void cloak' },
+  },
+  oni: {
+    hat: { pointy: 'horned kabuto', floppy: 'wild mane', tall: 'eboshi', wide: 'kasa', hood: 'shinobi hood', crown: 'demon crown' },
+    cape: { classic: 'haori', tattered: 'flame jinbaori', long: 'wave robe', short: 'straw mino', collar: 'sode armour', starry: 'thunder drums' },
+  },
+};
 
-function blend(source: string, target: string, amount: number): string {
-  const a = cleanHex(source);
-  const b = cleanHex(target);
-  const channel = (offset: number) => {
-    const from = parseInt(a.slice(offset, offset + 2), 16);
-    const to = parseInt(b.slice(offset, offset + 2), 16);
-    return Math.round(from + (to - from) * amount).toString(16).padStart(2, '0');
-  };
-  return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
+/** Display name of a part variant for a class. Parts a class doesn't redraw keep their own id. */
+export function partVariantLabel(wizardClass: WizardClass, part: PartKey, id: string): string {
+  if (wizardClass === 'wizard' || (part !== 'hat' && part !== 'cape')) return id;
+  return (CLASS_PART_LABELS[wizardClass][part] as Record<string, string>)[id] ?? id;
 }
 
 /**
@@ -53,26 +69,26 @@ function blend(source: string, target: string, amount: number): string {
 export function wizardClassPalette(avatar: Pick<WizardAvatar, 'body' | 'hat' | 'cape'>, wizardClass: WizardClass = 'wizard'): WizardClassPalette {
   if (wizardClass === 'shaman') {
     return {
-      skin: blend(avatar.body.color, '#657C4D', 0.64),
-      hat: blend(avatar.hat.color, '#B47B42', 0.58),
-      cape: blend(avatar.cape.color, '#285A4F', 0.68),
-      accent: '#D8B56D', detail: '#A64E3D', shadow: '#172F2B', glow: '#9CCB78',
+      skin: blend(avatar.body.color, '#6FA34E', 0.6),
+      hat: blend(avatar.hat.color, '#C9762F', 0.5),
+      cape: blend(avatar.cape.color, '#1C8271', 0.55),
+      accent: '#F2C14E', detail: '#E2553D', shadow: '#172F2B', glow: '#7FF0C0',
     };
   }
   if (wizardClass === 'warlock') {
     return {
-      skin: blend(avatar.body.color, '#6F5C83', 0.67),
-      hat: blend(avatar.hat.color, '#24172F', 0.82),
-      cape: blend(avatar.cape.color, '#21162F', 0.84),
-      accent: '#A987F7', detail: '#6E42A6', shadow: '#100B1A', glow: '#D2B7FF',
+      skin: blend(avatar.body.color, '#9473C4', 0.64),
+      hat: blend(avatar.hat.color, '#41206B', 0.62),
+      cape: blend(avatar.cape.color, '#3A1763', 0.6),
+      accent: '#B98CFF', detail: '#E0409F', shadow: '#100B1A', glow: '#8CFF7A',
     };
   }
   if (wizardClass === 'oni') {
     return {
-      skin: blend(avatar.body.color, '#C2474B', 0.68),
-      hat: blend(avatar.hat.color, '#382630', 0.78),
-      cape: blend(avatar.cape.color, '#772B3A', 0.72),
-      accent: '#D9A647', detail: '#F0D8B5', shadow: '#241923', glow: '#FFB5A0',
+      skin: blend(avatar.body.color, '#E0484A', 0.7),
+      hat: blend(avatar.hat.color, '#4A2348', 0.55),
+      cape: blend(avatar.cape.color, '#A3243F', 0.55),
+      accent: '#FFC02E', detail: '#F0D8B5', shadow: '#241923', glow: '#FF7A2F',
     };
   }
   return {

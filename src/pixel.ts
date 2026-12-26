@@ -15,13 +15,17 @@ const UNIT = 64 / PIXEL_GRID;
 /** Point test in 64×64 units. */
 export type PixelMask = (x: number, y: number) => boolean;
 
-/** Sprite rows: `M` main, `D` dark, `L` light, anything else is transparent. */
+/** Sprite rows: `M` main, `D` dark, `L` light, `S` shade, `T` trim, `W` white, anything else is transparent. */
 export type PixelSprite = readonly string[];
 
 export interface PixelInk {
   main: string;
   dark: string;
   light: string;
+  /** Shadow tone; shapes get a shaded lower-right side when it is set. */
+  shade?: string;
+  /** Contrasting metal for bands, hems and buckles. */
+  trim?: string;
 }
 
 /** Converts a 64×64 coordinate to its grid cell. */
@@ -65,22 +69,37 @@ export class PixelCanvas {
 
   /**
    * Fills every cell whose centre falls inside `mask` with `ink.main`, and the cells on the
-   * shape's edge with `ink.dark`. Pass `outline: false` for a flat fill.
+   * shape's edge with `ink.dark`. With `ink.shade` and `ink.light` the lower-right side is
+   * shaded and the upper-left corner lit. Pass `outline: false` for a flat fill, or `'auto'`
+   * to drop the outline from shapes too thin to have anything inside it.
    */
-  shape(mask: PixelMask, ink: Pick<PixelInk, 'main' | 'dark'>, outline = true): void {
+  shape(mask: PixelMask, ink: Pick<PixelInk, 'main' | 'dark'> & Partial<PixelInk>, outline: boolean | 'auto' = true): void {
     const inside = new Set<number>();
     for (let cy = 0; cy < PIXEL_GRID; cy += 1) {
       for (let cx = 0; cx < PIXEL_GRID; cx += 1) {
         if (mask(cx * UNIT + UNIT / 2, cy * UNIT + UNIT / 2)) inside.add(cy * PIXEL_GRID + cx);
       }
     }
-    const has = (cx: number, cy: number) =>
-      cx >= 0 && cy >= 0 && cx < PIXEL_GRID && cy < PIXEL_GRID && inside.has(cy * PIXEL_GRID + cx);
+    const within = (cells: Set<number>) => (cx: number, cy: number) =>
+      cx >= 0 && cy >= 0 && cx < PIXEL_GRID && cy < PIXEL_GRID && cells.has(cy * PIXEL_GRID + cx);
+    const position = (index: number) => [index % PIXEL_GRID, Math.floor(index / PIXEL_GRID)] as const;
+    const has = within(inside);
+    const core = new Set(
+      [...inside].filter((index) => {
+        const [cx, cy] = position(index);
+        return has(cx - 1, cy) && has(cx + 1, cy) && has(cx, cy - 1) && has(cx, cy + 1);
+      }),
+    );
+    const outlined = outline === 'auto' ? core.size >= inside.size * 0.2 : outline;
+    const lit = outlined ? core : inside;
+    const inLit = within(lit);
     for (const index of inside) {
-      const cx = index % PIXEL_GRID;
-      const cy = Math.floor(index / PIXEL_GRID);
-      const edge = !has(cx - 1, cy) || !has(cx + 1, cy) || !has(cx, cy - 1) || !has(cx, cy + 1);
-      this.plot(cx, cy, outline && edge ? ink.dark : ink.main);
+      const [cx, cy] = position(index);
+      let color = ink.main;
+      if (!lit.has(index)) color = ink.dark;
+      else if (outline && ink.shade && !inLit(cx + 1, cy)) color = ink.shade;
+      else if (outlined && ink.light && !inLit(cx - 1, cy) && !inLit(cx, cy - 1)) color = ink.light;
+      this.plot(cx, cy, color);
     }
   }
 
@@ -118,9 +137,17 @@ export class PixelCanvas {
     const width = Math.max(...sprite.map((row) => row.length));
     const left = toCell(x) - (ox ?? Math.floor(width / 2));
     const top = toCell(y) - (oy ?? Math.floor(sprite.length / 2));
+    const colors: Record<string, string | undefined> = {
+      M: ink.main,
+      D: ink.dark,
+      L: ink.light,
+      S: ink.shade ?? ink.dark,
+      T: ink.trim ?? ink.light,
+      W: '#FFFDF7',
+    };
     sprite.forEach((row, ry) => {
       for (let rx = 0; rx < row.length; rx += 1) {
-        const color = row[rx] === 'M' ? ink.main : row[rx] === 'D' ? ink.dark : row[rx] === 'L' ? ink.light : null;
+        const color = colors[row[rx]];
         if (color) this.plot(left + rx, top + ry, color);
       }
     });

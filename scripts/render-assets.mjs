@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { EDIT_ORDER, PART_IDS, PART_LABELS, WIZARD_CLASSES, WizardAvatar, seededWizardAvatar, withWizardClass, withWizardVariant } from '../dist/index.js';
+import { EDIT_ORDER, PART_IDS, PART_LABELS, WIZARD_CLASSES, WizardAvatar, partVariantLabel, seededWizardAvatar, withWizardClass, withWizardVariant } from '../dist/index.js';
 
 const OUT = new URL('../assets/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
@@ -156,6 +156,36 @@ for (const part of EDIT_ORDER) {
   write(
     `part-${part}.svg`,
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${size + 28}" width="${W}" height="${size + 28}" aria-label="${PART_LABELS[part]} variants">${cells}</svg>\n`,
+  );
+}
+
+// One sheet per class: its hats on top, its capes below ------------------------
+for (const klass of WIZARD_CLASSES.filter((id) => id !== 'wizard')) {
+  const size = 96;
+  const gap = 36;
+  const rowH = size + 34;
+  const colors = ['#8C15F9', '#10A37F', '#EF4444', '#4796E3', '#F59E0B', '#EC4899'];
+  const dressed = withWizardClass(
+    { ...BASE, body: { ...BASE.body, id: 'round' }, mouth: { ...BASE.mouth, id: 'smile' }, staff: { ...BASE.staff, id: 'none' } },
+    klass,
+  );
+  const W = 6 * (size + gap);
+  const cells = ['hat', 'cape']
+    .flatMap((part, row) =>
+      PART_IDS[part].map((id, i) => {
+        const other = part === 'hat' ? 'cape' : 'hat';
+        const avatar = { ...dressed, [other]: { ...dressed[other], id: 'none' }, [part]: { id, color: colors[i] } };
+        const x = i * (size + gap) + gap / 2;
+        const y = row * rowH;
+        const label = (dy, fill, text) =>
+          `<text x="${x + size / 2}" y="${y + size + dy}" text-anchor="middle" ${MONO} font-size="11" fill="${fill}">${text}</text>`;
+        return nested(avatar, x, y, size) + label(14, '#8B8B9E', partVariantLabel(klass, part, id)) + label(27, '#A78BFA', `'${id}'`);
+      }),
+    )
+    .join('');
+  write(
+    `parts-${klass}.svg`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${rowH * 2}" width="${W}" height="${rowH * 2}" role="img" aria-label="${klass} hats and capes">${cells}</svg>\n`,
   );
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { WIZARD_COLOR_CHOICES, WIZARD_FALLBACK_COLOR, normalizeHexDraft } from './palette.js';
 import { randomWizardAvatar, seededWizardAvatar, withWizardClass, withWizardVariant } from './avatar.js';
-import { WIZARD_CLASS_INFO } from './classTheme.js';
+import { WIZARD_CLASS_INFO, partVariantLabel } from './classTheme.js';
 import { WizardAvatar } from './WizardAvatar.js';
 import {
   EDIT_ORDER,
@@ -255,6 +255,7 @@ function VariantPicker({
     <div role="radiogroup" aria-labelledby={labelId} className="wa-variants" onKeyDown={move}>
       {options.map((id, index) => {
         const checked = index === selectedIndex;
+        const label = partVariantLabel(avatar.class ?? 'wizard', part, id);
         return (
           <button
             key={id}
@@ -264,13 +265,13 @@ function VariantPicker({
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={`${PART_LABELS[part]}: ${id}`}
-            title={id}
+            aria-label={`${PART_LABELS[part]}: ${label}`}
+            title={label}
             tabIndex={checked ? 0 : -1}
             onClick={() => onSelect(id)}
             className="wa-variant"
           >
-            <WizardAvatar avatar={withPart(avatar, part, { id })} size={32} title={id} variant={variant} />
+            <WizardAvatar avatar={withPart(avatar, part, { id })} size={32} title={label} variant={variant} />
           </button>
         );
       })}

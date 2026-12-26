@@ -59,6 +59,16 @@ export interface PartColors {
   light?: string;
 }
 
+/** Every tone the built-in parts use; `partColors` derives them all from one color. */
+export interface PartTones extends PartColors {
+  light: string;
+  shade: string;
+  /** Contrasting metal for bands, hems and buckles. */
+  trim: string;
+  /** Neighbouring hue for the inside of hoods and capes. */
+  lining: string;
+}
+
 export interface BodyAnchor {
   cx: number;
   top: number;
@@ -69,4 +79,6 @@ export interface BodyAnchor {
   eyeGap: number;
   mouthY: number;
   shoulderY: number;
+  /** Half the body's width just under a hat brim; sizes the shadow a hat casts. */
+  browHalf?: number;
 }

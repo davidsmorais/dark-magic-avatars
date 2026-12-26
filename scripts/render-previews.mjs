@@ -89,8 +89,8 @@ const CLASS_DEMO_SEEDS = {
 const CLASS_DESCRIPTION_LINES = {
   wizard: ['Traditional robes and', 'a pointed hat.'],
   shaman: ['Earthy skin, feathered', 'ritual regalia, charms.'],
-  warlock: ['Violet skin, horned hood', 'and a rune-bound cloak.'],
-  oni: ['Crimson skin, horned', 'kabuto and kimono armour.'],
+  warlock: ['Violet skin, soulfire,', 'horns and dark cloaks.'],
+  oni: ['Crimson skin, tusks, wild', 'manes, layered armour.'],
 };
 for (const id of WIZARD_CLASSES) {
   const info = WIZARD_CLASS_INFO[id];

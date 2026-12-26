@@ -1,11 +1,14 @@
 import { BODY_ANCHORS } from './parts.js';
 import { wizardClassPalette } from './classTheme.js';
-import { drawClassPixelCape, drawClassPixelFace, drawClassPixelHat } from './classPixelParts.js';
-import { partColors, sanitizeHexColor, WIZARD_FALLBACK_COLOR } from './palette.js';
+import { classPartLayers } from './classParts.js';
+import { drawClassPixelFace, drawClassPixelTorso } from './classPixelParts.js';
+import { paintLayers } from './layers.js';
+import { blendColor, partColors } from './palette.js';
 import {
   ellipseMask,
   PixelCanvas,
   polygonMask,
+  toCell,
   unionMask,
   type PixelInk,
   type PixelMask,
@@ -34,21 +37,12 @@ const VIEW_MAX = 62;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** Mixes `hex` toward white; used for the 8-bit highlight pixels. */
-export function tintColor(hex: string, amount = 0.45): string {
-  const clean = sanitizeHexColor(hex, WIZARD_FALLBACK_COLOR);
-  const channel = (offset: number) => {
-    const value = parseInt(clean.slice(offset, offset + 2), 16);
-    return Math.round(value + (255 - value) * amount)
-      .toString(16)
-      .padStart(2, '0');
-  };
-  return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
-}
+export const tintColor = (hex: string, amount = 0.45): string => blendColor(hex, '#FFFFFF', amount);
 
 /** Main, outline and highlight colors for an 8-bit part. */
 export function pixelInk(color: string): PixelInk {
-  const { main, dark } = partColors(color);
-  return { main, dark, light: tintColor(main) };
+  const { main, dark, shade, trim } = partColors(color);
+  return { main, dark, light: tintColor(main), shade, trim };
 }
 
 /* ── Body ─────────────────────────────────────────────────────────────── */
@@ -56,9 +50,11 @@ export function pixelInk(color: string): PixelInk {
 const SHINE: PixelSprite = ['LL', 'L.'];
 
 function body(mask: PixelMask, shine: readonly [number, number]): PixelPartRenderer {
-  return (canvas, ink) => {
+  return (canvas, ink, a) => {
     canvas.shape(mask, ink);
     canvas.sprite(SHINE, shine[0], shine[1], ink, 0, 0);
+    const blush = blendColor(ink.main, '#FF4F79', 0.38);
+    for (const side of [-1, 1]) canvas.plot(toCell(a.cx + side * (a.eyeGap + 3)), toCell(a.eyeY + 4), blush);
   };
 }
 
@@ -89,7 +85,8 @@ export const PIXEL_BODY_PARTS: Record<BodyId, PixelPartRenderer> = {
 
 /* ── Hat ──────────────────────────────────────────────────────────────── */
 
-const HAT_STAR: PixelSprite = ['.D.', 'DDD', '.D.'];
+const HAT_STAR: PixelSprite = ['.T.', 'TTT', '.T.'];
+const trimOf = (ink: PixelInk) => ink.trim ?? ink.light;
 
 function hatFrame(a: BodyAnchor) {
   const brimY = a.top + 3;
@@ -97,8 +94,11 @@ function hatFrame(a: BodyAnchor) {
   return { cx: a.cx, brimY, brimHalf, coneHalf: brimHalf - 4 };
 }
 
-const brim = (canvas: PixelCanvas, ink: PixelInk, cx: number, y: number, half: number) =>
-  canvas.shape(ellipseMask(cx, y, half, 3), ink);
+/** Main color on top and a shadow line below; a full outline would leave no color in it. */
+const brim = (canvas: PixelCanvas, ink: PixelInk, cx: number, y: number, half: number) => {
+  canvas.shape(ellipseMask(cx, y, half, 3), ink, 'auto');
+  canvas.line(cx - half + 2, y + 1, cx + half - 2, y + 1, ink.dark);
+};
 
 export const PIXEL_HAT_PARTS: Record<HatId, PixelPartRenderer> = {
   pointy: (canvas, ink, a) => {
@@ -122,21 +122,22 @@ export const PIXEL_HAT_PARTS: Record<HatId, PixelPartRenderer> = {
       ]),
       ink,
     );
-    canvas.sprite(['DD', 'DD'], cx + 12, tipY + 6, ink, 0, 0);
+    canvas.line(cx - coneHalf + 3, brimY - 4, cx + coneHalf - 3, brimY - 4, trimOf(ink));
+    canvas.sprite(['TT', 'TD'], cx + 12, tipY + 6, ink, 0, 0);
     brim(canvas, ink, cx, brimY, brimHalf);
   },
   tall: (canvas, ink, a) => {
     const { cx, brimY, brimHalf, coneHalf } = hatFrame(a);
     const tipY = Math.max(VIEW_MIN, brimY - 28);
     canvas.shape(polygonMask([[cx - coneHalf + 1, brimY], [cx, tipY], [cx + coneHalf - 1, brimY]]), ink);
-    canvas.line(cx - coneHalf + 3, brimY - 4, cx + coneHalf - 3, brimY - 4, ink.dark);
+    canvas.line(cx - coneHalf + 3, brimY - 4, cx + coneHalf - 3, brimY - 4, trimOf(ink));
     brim(canvas, ink, cx, brimY, brimHalf - 1);
   },
   wide: (canvas, ink, a) => {
     const { cx, brimY, brimHalf, coneHalf } = hatFrame(a);
     const tipY = Math.max(VIEW_MIN, brimY - 16);
     canvas.shape(polygonMask([[cx - coneHalf, brimY], [cx + 1, tipY], [cx + coneHalf, brimY]]), ink);
-    canvas.line(cx - coneHalf + 2, brimY - 3, cx + coneHalf - 2, brimY - 3, ink.dark);
+    canvas.line(cx - coneHalf + 2, brimY - 3, cx + coneHalf - 2, brimY - 3, trimOf(ink));
     brim(canvas, ink, cx, brimY, Math.min(brimHalf + 4, 20));
   },
   hood: (canvas, ink, a) => {
@@ -157,6 +158,9 @@ export const PIXEL_HAT_PARTS: Record<HatId, PixelPartRenderer> = {
       ]),
       ink,
     );
+    canvas.line(cx - half + 2, brimY + 3, cx - 4, brimY - 1, trimOf(ink));
+    canvas.line(cx - 4, brimY - 1, cx + 4, brimY - 1, trimOf(ink));
+    canvas.line(cx + 4, brimY - 1, cx + half - 2, brimY + 3, trimOf(ink));
   },
   crown: (canvas, ink, a) => {
     const { cx, brimY } = hatFrame(a);
@@ -174,17 +178,20 @@ export const PIXEL_HAT_PARTS: Record<HatId, PixelPartRenderer> = {
       ]),
       ink,
     );
-    canvas.sprite(['L', 'D'], cx, base - 4, ink, 0, 0);
+    const [red, cyan] = ['#EF3E5B', '#27C4E8'].map(pixelInk);
+    canvas.sprite(['LM', 'MD'], cx - 1, base - 5, red, 0, 0);
+    canvas.sprite(['M'], cx - 7, base - 4, cyan, 0, 0);
+    canvas.sprite(['M'], cx + 7, base - 4, cyan, 0, 0);
   },
 };
 
 /* ── Eyes ─────────────────────────────────────────────────────────────── */
 
-const EYE_ROUND: PixelSprite = ['MMM', 'MDD', 'MDD'];
-const EYE_DOT: PixelSprite = ['MM', 'MM'];
+const EYE_ROUND: PixelSprite = ['WWW', 'WMD', 'WMD'];
+const EYE_DOT: PixelSprite = ['LM', 'MM'];
 const EYE_CLOSED_DOWN: PixelSprite = ['M.M', '.M.'];
 const EYE_CLOSED_UP: PixelSprite = ['.M.', 'M.M'];
-const EYE_WIDE: PixelSprite = ['MMM', 'MDM', 'MDM', 'MMM'];
+const EYE_WIDE: PixelSprite = ['WWW', 'WMW', 'WDW', 'WWW'];
 
 function eyes(left: PixelSprite, right: PixelSprite = left): PixelPartRenderer {
   return (canvas, ink, a) => {
@@ -217,7 +224,7 @@ function mouth(sprite: PixelSprite): PixelPartRenderer {
 
 export const PIXEL_MOUTH_PARTS: Record<MouthId, PixelPartRenderer> = {
   smile: mouth(['M...M', '.MMM.']),
-  grin: mouth(['DDDDD', 'DMMMD', '.DDD.']),
+  grin: mouth(['DDDDD', 'DWMWD', '.DDD.']),
   o: mouth(['.D.', 'DMD', '.D.']),
   flat: mouth(['MMMM']),
   beard: (canvas, ink, { cx, mouthY: y }) => {
@@ -234,9 +241,9 @@ export const PIXEL_MOUTH_PARTS: Record<MouthId, PixelPartRenderer> = {
       ]),
       ink,
     );
-    canvas.sprite(['D...D', '.DDD.'], cx, y - 3, ink, undefined, 0);
+    canvas.sprite(['.LL.LL.', 'LL.D.LL'], cx, y - 2, ink, undefined, 0);
   },
-  mustache: mouth(['..MM.MM..', '.MMMMMMM.', 'MM.....MM']),
+  mustache: mouth(['..LM.MM..', '.MMMDMMM.', 'MS.....SM']),
 };
 
 /* ── Staff ────────────────────────────────────────────────────────────── */
@@ -247,10 +254,14 @@ function staffFrame(a: BodyAnchor) {
   return { top, base };
 }
 
+const WOOD = '#9A6238';
+const WOOD_DARK = '#4A2A18';
+
 function staff(head: (canvas: PixelCanvas, ink: PixelInk, top: { x: number; y: number }) => void, shaftEndDy = 0): PixelPartRenderer {
   return (canvas, ink, a) => {
     const { top, base } = staffFrame(a);
-    canvas.line(base.x, base.y, top.x, top.y + shaftEndDy, ink.dark);
+    canvas.line(base.x + 2, base.y, top.x + 2, top.y + shaftEndDy, WOOD_DARK);
+    canvas.line(base.x, base.y, top.x, top.y + shaftEndDy, WOOD);
     head(canvas, ink, top);
   };
 }
@@ -260,21 +271,21 @@ export const PIXEL_STAFF_PARTS: Record<StaffId, PixelPartRenderer> = {
     canvas.shape(ellipseMask(t.x, t.y, 4.6, 4.6), ink);
     canvas.sprite(['L'], t.x - 2, t.y - 2, ink, 0, 0);
   }),
-  crystal: staff((canvas, ink, t) => canvas.sprite(['..D..', '.DMD.', 'DMLMD', 'DMMMD', '.DMD.', '..D..'], t.x, t.y, ink, 2, 3)),
-  crook: staff((canvas, ink, t) => canvas.sprite(['.MMM.', 'M...M', 'M...M', '....M'], t.x, t.y - 4, ink, 4, 0)),
-  star: staff((canvas, ink, t) => canvas.sprite(['..M..', '..M..', 'MMLMM', '.MMM.', '.M.M.'], t.x, t.y, ink)),
-  moon: staff((canvas, ink, t) => canvas.sprite(['.MM', 'MM.', 'M..', 'MM.', '.MM'], t.x + 1, t.y, ink, 1, 2)),
+  crystal: staff((canvas, ink, t) => canvas.sprite(['..D..', '.DLD.', 'DLMSD', 'DMMSD', '.DSD.', '..D..'], t.x, t.y, ink, 2, 3)),
+  crook: staff((canvas, ink, t) => canvas.sprite(['.LMM.', 'M...M', 'M...S', '....S'], t.x, t.y - 4, ink, 4, 0)),
+  star: staff((canvas, ink, t) => canvas.sprite(['..M..', '..M..', 'MLLMS', '.MMS.', '.M.S.'], t.x, t.y, ink)),
+  moon: staff((canvas, ink, t) => canvas.sprite(['.LM', 'LM.', 'M.T', 'MS.', '.SS'], t.x + 1, t.y, ink, 1, 2)),
   branch: staff((canvas, ink, t) => {
-    canvas.line(t.x, t.y + 3, t.x - 3, t.y - 3, ink.dark);
-    canvas.line(t.x, t.y + 3, t.x + 3, t.y - 4, ink.dark);
-    canvas.sprite(['M', 'M'], t.x - 3, t.y - 6, ink, 0, 0);
-    canvas.sprite(['M', 'M'], t.x + 3, t.y - 7, ink, 0, 0);
+    canvas.line(t.x, t.y + 3, t.x - 3, t.y - 3, WOOD);
+    canvas.line(t.x, t.y + 3, t.x + 3, t.y - 4, WOOD);
+    canvas.sprite(['LM', 'MD'], t.x - 4, t.y - 6, ink, 0, 0);
+    canvas.sprite(['LM', 'MD'], t.x + 2, t.y - 7, ink, 0, 0);
   }, 3),
 };
 
 /* ── Cape ─────────────────────────────────────────────────────────────── */
 
-const CAPE_STAR: PixelSprite = ['.D.', 'DDD', '.D.'];
+const CAPE_STAR: PixelSprite = ['.T.', 'TTT', '.T.'];
 
 function capeFrame(a: BodyAnchor, flare = 7, bottom = Math.min(VIEW_MAX, a.bottom + 2)) {
   return {
@@ -291,7 +302,10 @@ type CapeFrame = ReturnType<typeof capeFrame>;
 
 function capeShape(canvas: PixelCanvas, ink: PixelInk, f: CapeFrame) {
   canvas.shape(polygonMask([[f.sx0, f.sy], [f.bl, f.by + 0.5], [f.br, f.by + 0.5], [f.sx1, f.sy]]), ink);
-  canvas.line(f.bl + 3, f.by - 2, f.br - 3, f.by - 2, ink.dark);
+  const folds = ink.shade ?? ink.dark;
+  canvas.line(f.sx0, f.sy + 4, (f.bl + f.sx0) / 2, f.by - 3, folds);
+  canvas.line(f.sx1, f.sy + 4, (f.br + f.sx1) / 2, f.by - 3, folds);
+  canvas.line(f.bl + 3, f.by - 2, f.br - 3, f.by - 2, trimOf(ink));
 }
 
 export const PIXEL_CAPE_PARTS: Record<CapeId, PixelPartRenderer> = {
@@ -338,36 +352,15 @@ export function drawPixelWizard(avatar: WizardAvatar): PixelCanvas {
 
   for (const key of DRAW_ORDER) {
     const part = avatar[key];
-    // Class clothing is structural and stays visible when ordinary accessories are hidden.
-    if (key === 'cape' && wizardClass !== 'wizard') {
-      drawClassPixelCape(canvas, wizardClass, pixelInk(theme.cape), anchor, theme.accent, theme.detail);
-      continue;
+    if (part && part.id !== 'none') {
+      const layers = classPartLayers(avatar, key, anchor);
+      if (layers) paintLayers(canvas, layers);
+      else PIXEL_PARTS[key][part.id]?.(canvas, pixelInk(key === 'body' ? theme.skin : part.color), anchor);
     }
-    if (key === 'hat' && wizardClass !== 'wizard') {
-      drawClassPixelHat(canvas, wizardClass, pixelInk(theme.hat), anchor, theme.accent, theme.detail);
-      continue;
-    }
-    if (!part || part.id === 'none') continue;
-    const color = key === 'body' ? theme.skin : part.color;
-    PIXEL_PARTS[key][part.id]?.(canvas, pixelInk(color), anchor);
+    // Class markings belong to the character, so they stay when an accessory is off.
+    if (key === 'body') drawClassPixelTorso(canvas, wizardClass, anchor, theme.accent, theme.detail);
     if (key === 'eyes') drawClassPixelFace(canvas, wizardClass, anchor, theme.accent, theme.detail);
     if (key === 'mouth') drawClassPixelFace(canvas, wizardClass, anchor, theme.accent, theme.detail, true);
-  }
-
-  if (wizardClass !== 'wizard') {
-    const trim = pixelInk(theme.accent);
-    const y = Math.min(60, anchor.mouthY + 9);
-    if (wizardClass === 'shaman') {
-      canvas.line(anchor.cx - 8, y - 5, anchor.cx, y + 1, trim.main);
-      canvas.line(anchor.cx + 8, y - 5, anchor.cx, y + 1, trim.main);
-      canvas.sprite(['.D.', 'DMD', '.D.'], anchor.cx, y + 1, trim);
-    } else if (wizardClass === 'warlock') {
-      canvas.sprite(['.M.', 'MDM', '.M.'], anchor.cx, y, trim);
-    } else if (wizardClass === 'oni') {
-      canvas.line(anchor.cx - 9, y - 4, anchor.cx - 1, y + 2, trim.main);
-      canvas.line(anchor.cx + 9, y - 4, anchor.cx + 1, y + 2, trim.main);
-      canvas.line(anchor.cx - 8, y + 1, anchor.cx + 8, y + 1, trim.main);
-    }
   }
   return canvas;
 }

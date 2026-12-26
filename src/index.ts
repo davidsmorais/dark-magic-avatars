@@ -3,6 +3,8 @@ export * from './palette.js';
 export * from './classTheme.js';
 export * from './avatar.js';
 export { BODY_ANCHORS, PARTS, type PartRenderer } from './parts.js';
+export { CLASS_PARTS, type ClassPartInk, type ClassPartRenderer } from './classParts.js';
+export { paintLayers, renderLayers, type Layer } from './layers.js';
 export {
   PIXEL_GRID,
   PixelCanvas,
