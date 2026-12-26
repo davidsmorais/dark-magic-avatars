@@ -9,6 +9,7 @@ import {
   PARTS,
   WizardAvatar,
   WizardBuilder,
+  WIZARD_CLASSES,
   normalizeHexDraft,
   randomWizardAvatar,
   PIXEL_GRID,
@@ -182,9 +183,9 @@ describe('WizardBuilder', () => {
       createElement(WizardBuilder, { value: DEFAULT_WIZARD_AVATAR, onChange: () => {} }),
     );
     // +2 for the Vector / 8-bit style row.
-    const variants = BODY_IDS.length + OPTIONAL.reduce((n, key) => n + PART_IDS[key].length + 1, 0) + 2;
+    const variants = BODY_IDS.length + OPTIONAL.reduce((n, key) => n + PART_IDS[key].length + 1, 0) + WIZARD_CLASSES.length + 2;
     expect(markup.match(/role="radio"/g)).toHaveLength(variants);
-    expect(markup.match(/aria-checked="true"/g)).toHaveLength(7);
+    expect(markup.match(/aria-checked="true"/g)).toHaveLength(8);
     expect(markup).toContain('class="wa-builder"');
   });
 

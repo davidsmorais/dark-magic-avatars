@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { WIZARD_COLOR_CHOICES, WIZARD_FALLBACK_COLOR, normalizeHexDraft } from './palette.js';
-import { randomWizardAvatar, seededWizardAvatar, withWizardVariant } from './avatar.js';
+import { randomWizardAvatar, seededWizardAvatar, withWizardClass, withWizardVariant } from './avatar.js';
+import { WIZARD_CLASS_INFO } from './classTheme.js';
 import { WizardAvatar } from './WizardAvatar.js';
 import {
   EDIT_ORDER,
   PART_IDS,
   PART_LABELS,
   WIZARD_AVATAR_VARIANTS,
+  WIZARD_CLASSES,
   type PartKey,
   type WizardAvatarVariant,
   type WizardAvatar as WizardAvatarData,
@@ -66,6 +68,7 @@ export function WizardBuilder({
           </button>
         </div>
       </div>
+      <ClassPicker avatar={value} variant={variant} onChange={onChange} />
       {!variant && <StylePicker avatar={value} onChange={onChange} />}
       {EDIT_ORDER.map((key) => (
         <PartRow key={key} part={key} avatar={value} colors={colors} variant={variant} onChange={onChange} />
@@ -74,10 +77,50 @@ export function WizardBuilder({
   );
 }
 
+function ClassPicker({ avatar, variant, onChange }: { avatar: WizardAvatarData; variant?: WizardAvatarVariant; onChange: (next: WizardAvatarData) => void }) {
+  const labelId = useId();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selected = avatar.class ?? 'wizard';
+  const select = (index: number) => {
+    const next = WIZARD_CLASSES[(index + WIZARD_CLASSES.length) % WIZARD_CLASSES.length];
+    onChange(withWizardClass(avatar, next));
+    refs.current[WIZARD_CLASSES.indexOf(next)]?.focus();
+  };
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const current = WIZARD_CLASSES.indexOf(selected);
+    const step: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (event.key in step) select(current + step[event.key]);
+    else if (event.key === 'Home') select(0);
+    else if (event.key === 'End') select(WIZARD_CLASSES.length - 1);
+    else return;
+    event.preventDefault();
+  };
+  return (
+    <div className="wa-part" data-part="class">
+      <span id={labelId} className="wa-part-label">Class</span>
+      <div role="radiogroup" aria-labelledby={labelId} className="wa-class-variants" onKeyDown={move}>
+        {WIZARD_CLASSES.map((id, index) => {
+          const info = WIZARD_CLASS_INFO[id], checked = id === selected;
+          return (
+            <button key={id} ref={(el) => { refs.current[index] = el; }} type="button" role="radio"
+              aria-checked={checked} aria-label={'Class: ' + info.label} title={info.description}
+              tabIndex={checked ? 0 : -1} onClick={() => onChange(withWizardClass(avatar, id))}
+              className="wa-class-option">
+              <WizardAvatar avatar={withWizardClass(avatar, id)} size={48} title={info.label + ' preview'} variant={variant} />
+              <span className="wa-class-name">{info.label}</span>
+              <span className="wa-class-subtitle">{info.subtitle}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const STYLE_LABELS: Record<WizardAvatarVariant, string> = { vector: 'Vector', '8bit': '8-bit' };
 
 function keepVariant(next: WizardAvatarData, current: WizardAvatarData): WizardAvatarData {
-  return withWizardVariant(next, current.variant ?? 'vector');
+  return withWizardVariant(withWizardClass(next, current.class ?? 'wizard'), current.variant ?? 'vector');
 }
 
 function StylePicker({ avatar, onChange }: { avatar: WizardAvatarData; onChange: (next: WizardAvatarData) => void }) {

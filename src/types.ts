@@ -5,6 +5,9 @@ export const MOUTH_IDS = ['smile', 'grin', 'o', 'flat', 'beard', 'mustache'] as 
 export const STAFF_IDS = ['orb', 'crystal', 'crook', 'star', 'moon', 'branch'] as const;
 export const CAPE_IDS = ['classic', 'tattered', 'long', 'short', 'collar', 'starry'] as const;
 
+export const WIZARD_CLASSES = ['wizard', 'shaman', 'warlock', 'oni'] as const;
+export type WizardClass = (typeof WIZARD_CLASSES)[number];
+
 export type BodyId = (typeof BODY_IDS)[number];
 export type HatId = (typeof HAT_IDS)[number];
 export type EyesId = (typeof EYES_IDS)[number];
@@ -12,7 +15,7 @@ export type MouthId = (typeof MOUTH_IDS)[number];
 export type StaffId = (typeof STAFF_IDS)[number];
 export type CapeId = (typeof CAPE_IDS)[number];
 
-/** Art styles: `vector` is the smooth 64×64 artwork, `8bit` the same wizard as 32×32 pixel art. */
+/** Art styles: vector is the smooth 64×64 artwork, 8bit the same wizard as 32×32 pixel art. */
 export const WIZARD_AVATAR_VARIANTS = ['vector', '8bit'] as const;
 export type WizardAvatarVariant = (typeof WIZARD_AVATAR_VARIANTS)[number];
 
@@ -26,7 +29,9 @@ export interface WizardAvatar {
   mouth: Part<MouthId>;
   staff: Part<StaffId>;
   cape: Part<CapeId>;
-  /** Saved art style. Omitted means `vector`. */
+  /** Optional for backwards compatibility; omitted avatars render as the default Wizard class. */
+  class?: WizardClass;
+  /** Saved art style. Omitted means vector. */
   variant?: WizardAvatarVariant;
 }
 
@@ -43,21 +48,15 @@ export const PART_IDS: { [K in PartKey]: readonly string[] } = {
 };
 
 export const DRAW_ORDER: readonly PartKey[] = ['cape', 'staff', 'body', 'eyes', 'mouth', 'hat'];
-
 export const EDIT_ORDER: readonly PartKey[] = ['body', 'hat', 'eyes', 'mouth', 'staff', 'cape'];
-
 export const PART_LABELS: Record<PartKey, string> = {
-  body: 'Body',
-  hat: 'Hat',
-  eyes: 'Eyes',
-  mouth: 'Mouth',
-  staff: 'Staff',
-  cape: 'Cape',
+  body: 'Body', hat: 'Hat', eyes: 'Eyes', mouth: 'Mouth', staff: 'Staff', cape: 'Cape',
 };
 
 export interface PartColors {
   main: string;
   dark: string;
+  light?: string;
 }
 
 export interface BodyAnchor {
